@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>登录 Card Defense</title>
+  <style>
+    body { min-height: 100vh; margin: 0; display: grid; place-items: center; background: #374b3a; color: #47392c; font: 17px system-ui, sans-serif; }
+    main { margin: 20px; width: min(360px, 80vw); padding: 32px; background: #f8eed5; border: 3px solid #47392c; border-radius: 14px; }
+    h1 { margin: 0 0 12px; font-size: 31px; }
+    button { font: inherit; font-weight: 700; color: #fff; background: #396350; border: 0; border-radius: 7px; padding: 12px 20px; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: default; }
+  </style>
+  <script type="module" src="./desktop-login.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Card Defense</h1>
+    <p id="status" role="status">正在连接登录服务…</p>
+    <button id="login" type="button" hidden>使用 Google 登录</button>
+  </main>
+</body>
+</html>
