@@ -22,6 +22,11 @@
     canvas { width: 100%; height: 100%; display: block; outline: 0; touch-action: none; }
     .loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; background: #1d2a23; }
     .loading[hidden] { display: none; }
+    .profile-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .profile-actions button { padding: 8px 15px; }
+    #profile-status { max-width: 440px; color: #e7d9b9; }
+    #profile-name { color: #ddcea8; font-size: .875rem; }
+    .toolbar { display: flex; align-items: center; gap: 12px; }
     .loading strong { font-size: clamp(1rem, 2.5vw, 1.6rem); }
     progress { width: min(270px, 62vw); height: 9px; accent-color: #d2a658; }
     .mobile { margin: 8px 0 0; font-size: .8rem; color: #d6c6a7; display: none; }
@@ -32,11 +37,23 @@
   <main>
     <header>
       <h1>Card Defense · 林地卡防</h1>
-      <button id="fullscreen" type="button" disabled>全屏</button>
+      <div class="toolbar">
+        <span id="profile-name" aria-live="polite"></span>
+        <button id="change-profile" type="button" hidden>切换身份</button>
+        <button id="fullscreen" type="button" disabled>全屏</button>
+      </div>
     </header>
     <div class="stage" id="stage">
       <canvas id="game" width="1440" height="810" tabindex="0" aria-label="林地卡防游戏画面"></canvas>
-      <div class="loading" id="loading" role="status" aria-live="polite">
+      <div class="loading" id="profiles">
+        <strong>选择游玩方式</strong>
+        <div class="profile-actions">
+          <button id="google-profile" type="button" disabled>使用 Google 登录</button>
+          <button id="guest-profile" type="button">游客游玩</button>
+        </div>
+        <div id="profile-status" role="status">游客进度保存在当前浏览器。首次登录可继续使用本机游客进度。</div>
+      </div>
+      <div class="loading" id="loading" role="status" aria-live="polite" hidden>
         <strong id="status">正在加载游戏</strong>
         <progress id="progress" max="1" value="0" aria-label="加载进度"></progress>
         <button id="retry" type="button" hidden>重新加载</button>
@@ -44,7 +61,9 @@
     </div>
     <p class="mobile">当前版本使用鼠标操作，建议在电脑浏览器游玩。</p>
   </main>
-  <script>
+  <script type="module">
+    import { setupProfiles } from "./profile.js";
+
     const canvas = document.getElementById("game");
     const fullscreen = document.getElementById("fullscreen");
     const stage = document.getElementById("stage");
@@ -53,13 +72,14 @@
     const retry = document.getElementById("retry");
     const loading = document.getElementById("loading");
     const config = {
-      dataUrl: "Build/Web-0.18.0.data.unityweb",
-      frameworkUrl: "Build/Web-0.18.0.framework.js.unityweb",
-      codeUrl: "Build/Web-0.18.0.wasm.unityweb",
+      dataUrl: "Build/Web-0.19.0.data.unityweb",
+      frameworkUrl: "Build/Web-0.19.0.framework.js.unityweb",
+      codeUrl: "Build/Web-0.19.0.wasm.unityweb",
       companyName: "Woodland Defense",
       productName: "Card Defense",
-      productVersion: "0.18.0",
-      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5)
+      productVersion: "0.19.0",
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+      autoSyncPersistentDataPath: true
     };
 
     canvas.addEventListener("pointerdown", () => canvas.focus({ preventScroll: true }));
@@ -85,18 +105,22 @@
       retry.hidden = false;
     }
 
-    const loader = document.createElement("script");
-    loader.src = "Build/Web-0.18.0.loader.js";
-    loader.onerror = showError;
-    loader.onload = () => {
-      createUnityInstance(canvas, config, (value) => {
-        progress.value = value;
-      }).then(() => {
-        loading.hidden = true;
-        fullscreen.disabled = !document.fullscreenEnabled;
-      }).catch(showError);
-    };
-    document.body.appendChild(loader);
+    function startGame() {
+      loading.hidden = false;
+      const loader = document.createElement("script");
+      loader.src = "Build/Web-0.19.0.loader.js";
+      loader.onerror = showError;
+      loader.onload = () => {
+        createUnityInstance(canvas, config, (value) => {
+          progress.value = value;
+        }).then(() => {
+          loading.hidden = true;
+          fullscreen.disabled = !document.fullscreenEnabled;
+        }).catch(showError);
+      };
+      document.body.appendChild(loader);
+    }
+    setupProfiles(startGame);
   </script>
 </body>
 </html>
