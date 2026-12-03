@@ -102,7 +102,7 @@
     <dialog id="nickname-dialog" aria-labelledby="nickname-title">
       <form id="nickname-form">
         <h2 id="nickname-title">取个游戏昵称</h2>
-        <p>每日排行榜会显示你的昵称。</p>
+        <p>每日排行榜会显示你的昵称。最多 16 个字符，一个字也可以。</p>
         <label for="nickname">昵称</label>
         <input id="nickname" autocomplete="off" placeholder="最多 16 个字符" aria-describedby="nickname-feedback">
         <p id="nickname-feedback" class="daily-rank-help" role="status"></p>
@@ -115,7 +115,7 @@
     <p class="mobile">当前版本使用鼠标操作，建议在电脑浏览器游玩。</p>
   </main>
   <script type="module">
-    import { setupProfiles } from "./profile.js?v=0.35.3-nickname";
+    import { setupProfiles } from "./profile-a8886ed27ebc.js";
 
     const canvas = document.getElementById("game");
     const fullscreen = document.getElementById("fullscreen");
