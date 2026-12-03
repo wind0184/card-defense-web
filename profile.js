@@ -20,6 +20,35 @@ function enterGame(name, start, signOut) {
 }
 
 function accountProfile(firestore, db, ref, initial, key) {
+  const extraEndlessKey = key + ":extra-endless";
+  const legacyEndlessCount = 3;
+  let extraEndless = [];
+  try {
+    const saved = localStorage.getItem(extraEndlessKey);
+    if (/^\d{1,10},\d{1,10}$/.test(saved || "")) extraEndless = saved.split(",");
+  } catch {
+    // Continue with the three records available in the shared cloud save.
+  }
+
+  function restoreEndless(save) {
+    if (!save || typeof save.endless !== "string" || !extraEndless.length) return save;
+    const waves = save.endless.split(",");
+    return waves.length === legacyEndlessCount ? { ...save, endless: waves.concat(extraEndless).join(",") } : save;
+  }
+
+  function cloudEndless(endless, rememberExtra) {
+    const waves = endless.split(",");
+    if (rememberExtra && waves.length === legacyEndlessCount + 2) {
+      extraEndless = waves.slice(legacyEndlessCount);
+      try {
+        localStorage.setItem(extraEndlessKey, extraEndless.join(","));
+      } catch {
+        // The shared three-map record can still be sent to the cloud.
+      }
+    }
+    return waves.slice(0, legacyEndlessCount).join(",");
+  }
+
   let revision = initial?.revision ?? 0;
   let pending;
   let syncing = false;
@@ -60,9 +89,9 @@ function accountProfile(firestore, db, ref, initial, key) {
   }
 
   const result = {
-    save: initial,
+    save: restoreEndless(initial),
     write(workshop, endless) {
-      pending = { workshop, endless };
+      pending = { workshop, endless: cloudEndless(endless, true) };
       cache(pending);
       void sync();
     }
@@ -71,8 +100,8 @@ function accountProfile(firestore, db, ref, initial, key) {
     const cached = JSON.parse(localStorage.getItem(key));
     if (cached?.revision === revision && typeof cached.workshop === "string" &&
         typeof cached.endless === "string") {
-      result.save = cached;
-      pending = { workshop: cached.workshop, endless: cached.endless };
+      pending = { workshop: cached.workshop, endless: cloudEndless(cached.endless, true) };
+      result.save = restoreEndless({ ...pending, revision });
       void sync();
     }
   } catch {

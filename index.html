@@ -62,7 +62,7 @@
     <p class="mobile">当前版本使用鼠标操作，建议在电脑浏览器游玩。</p>
   </main>
   <script type="module">
-    import { setupProfiles } from "./profile.js";
+    import { setupProfiles } from "./profile.js?v=0.35.0";
 
     const canvas = document.getElementById("game");
     const fullscreen = document.getElementById("fullscreen");
@@ -72,12 +72,12 @@
     const retry = document.getElementById("retry");
     const loading = document.getElementById("loading");
     const config = {
-      dataUrl: "Build/Web-0.19.0.data.unityweb",
-      frameworkUrl: "Build/Web-0.19.0.framework.js.unityweb",
-      codeUrl: "Build/Web-0.19.0.wasm.unityweb",
+      dataUrl: "Build/Web-0.35.0.data.unityweb",
+      frameworkUrl: "Build/Web-0.35.0.framework.js.unityweb",
+      codeUrl: "Build/Web-0.35.0.wasm.unityweb",
       companyName: "Woodland Defense",
       productName: "Card Defense",
-      productVersion: "0.19.0",
+      productVersion: "0.35.0",
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
       autoSyncPersistentDataPath: true
     };
@@ -108,7 +108,7 @@
     function startGame() {
       loading.hidden = false;
       const loader = document.createElement("script");
-      loader.src = "Build/Web-0.19.0.loader.js";
+      loader.src = "Build/Web-0.35.0.loader.js";
       loader.onerror = showError;
       loader.onload = () => {
         createUnityInstance(canvas, config, (value) => {
