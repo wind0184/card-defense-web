@@ -10,13 +10,18 @@ const changeProfile = document.getElementById("change-profile");
 const dailyRanks = setupDailyRanks();
 window.cardDefenseDailyRanks = dailyRanks;
 const nicknameDialog = document.getElementById("nickname-dialog");
-const nicknamePattern = /^[-A-Za-z0-9_一-鿿]{2,16}$/;
+const maxNicknameLength = 16;
+
+function validNickname(name) {
+  return typeof name === "string" && name.trim().length > 0 &&
+    Array.from(name).length <= maxNicknameLength;
+}
 
 async function chooseNickname(firestore, db, uid) {
   if (!nicknameDialog) return null;
   const ref = firestore.doc(db, "rankProfiles", uid);
   const existing = (await firestore.getDocFromServer(ref)).data()?.name;
-  if (nicknamePattern.test(existing || "")) return existing;
+  if (validNickname(existing)) return existing;
 
   const form = document.getElementById("nickname-form");
   const input = document.getElementById("nickname");
@@ -42,8 +47,8 @@ async function chooseNickname(firestore, db, uid) {
       event.preventDefault();
       if (busy) return;
       const name = input.value.trim();
-      if (!nicknamePattern.test(name)) {
-        feedback.textContent = "请输入 2–16 个汉字、英文字母、数字、下划线或短横线。";
+      if (!validNickname(name)) {
+        feedback.textContent = name ? "昵称最多 16 个字符。" : "请输入昵称。";
         return;
       }
       busy = input.disabled = save.disabled = cancel.disabled = true;
@@ -51,7 +56,7 @@ async function chooseNickname(firestore, db, uid) {
       try {
         const saved = await firestore.runTransaction(db, async transaction => {
           const current = (await transaction.get(ref)).data()?.name;
-          if (nicknamePattern.test(current || "")) return current;
+          if (validNickname(current)) return current;
           transaction.set(ref, { name });
           return name;
         });

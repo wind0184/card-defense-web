@@ -48,6 +48,7 @@
     #daily-ranks table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
     #daily-ranks th { position: sticky; top: 0; text-align: left; background: #e5d7b4; }
     #daily-ranks th, #daily-ranks td { padding: 7px 9px; border-bottom: 1px solid #d3c3a2; }
+    #daily-ranks td:nth-child(2) { white-space: pre-wrap; overflow-wrap: anywhere; }
     .daily-rank-own { color: #224934; background: #dbe4ca; font-weight: 650; }
     .daily-rank-help { font-size: .82rem; color: #655743; }
     @media (pointer: coarse) { .mobile { display: block; } }
@@ -103,7 +104,7 @@
         <h2 id="nickname-title">取个游戏昵称</h2>
         <p>每日排行榜会显示你的昵称。</p>
         <label for="nickname">昵称</label>
-        <input id="nickname" maxlength="16" autocomplete="off" placeholder="例如 林地守卫" aria-describedby="nickname-feedback">
+        <input id="nickname" autocomplete="off" placeholder="最多 16 个字符" aria-describedby="nickname-feedback">
         <p id="nickname-feedback" class="daily-rank-help" role="status"></p>
         <div class="nickname-actions">
           <button type="button" id="nickname-cancel">返回</button>
@@ -114,7 +115,7 @@
     <p class="mobile">当前版本使用鼠标操作，建议在电脑浏览器游玩。</p>
   </main>
   <script type="module">
-    import { setupProfiles } from "./profile.js?v=0.35.3";
+    import { setupProfiles } from "./profile.js?v=0.35.3-nickname";
 
     const canvas = document.getElementById("game");
     const fullscreen = document.getElementById("fullscreen");
