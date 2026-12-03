@@ -30,6 +30,19 @@
     .loading strong { font-size: clamp(1rem, 2.5vw, 1.6rem); }
     progress { width: min(270px, 62vw); height: 9px; accent-color: #d2a658; }
     .mobile { margin: 8px 0 0; font-size: .8rem; color: #d6c6a7; display: none; }
+    #daily-ranks { width: min(570px, calc(100vw - 26px)); max-height: 88vh; padding: 22px; border: 3px solid #46382a; border-radius: 12px; background: #f7ecd0; color: #46382a; box-shadow: 0 16px 46px #141d16aa; }
+    #daily-ranks::backdrop { background: #241e16a3; }
+    #daily-ranks h2 { margin: 0; font-size: 1.65rem; }
+    #daily-ranks header { align-items: flex-start; }
+    #daily-ranks p { margin: 4px 0; }
+    #daily-rank-date, #daily-rank-personal { color: #315945; }
+    #daily-rank-status { min-height: 1.4em; }
+    .daily-rank-scroll { max-height: 46vh; overflow: auto; margin: 12px 0; border: 1px solid #b19a74; border-radius: 6px; }
+    #daily-ranks table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .9rem; }
+    #daily-ranks th { position: sticky; top: 0; text-align: left; background: #e5d7b4; }
+    #daily-ranks th, #daily-ranks td { padding: 7px 9px; border-bottom: 1px solid #d3c3a2; }
+    .daily-rank-own { color: #224934; background: #dbe4ca; font-weight: 650; }
+    .daily-rank-help { font-size: .82rem; color: #655743; }
     @media (pointer: coarse) { .mobile { display: block; } }
   </style>
 </head>
@@ -59,10 +72,29 @@
         <button id="retry" type="button" hidden>重新加载</button>
       </div>
     </div>
+    <dialog id="daily-ranks" aria-labelledby="daily-rank-title">
+      <header>
+        <div>
+          <h2 id="daily-rank-title">每日排行榜</h2>
+          <p id="daily-rank-date"></p>
+        </div>
+        <button id="daily-rank-close" type="button">关闭</button>
+      </header>
+      <p class="daily-rank-help">通关后按剩余耐久百分比排名，耐久相同则用时较短者在前。每日以新加坡时间更新。</p>
+      <div class="daily-rank-scroll">
+        <table>
+          <thead><tr><th scope="col">名次</th><th scope="col">玩家</th><th scope="col">耐久</th><th scope="col">用时</th></tr></thead>
+          <tbody id="daily-rank-entries"></tbody>
+        </table>
+      </div>
+      <p id="daily-rank-status" role="status"></p>
+      <p id="daily-rank-personal"></p>
+      <button id="daily-rank-refresh" type="button">刷新</button>
+    </dialog>
     <p class="mobile">当前版本使用鼠标操作，建议在电脑浏览器游玩。</p>
   </main>
   <script type="module">
-    import { setupProfiles } from "./profile.js?v=0.35.1";
+    import { setupProfiles } from "./profile.js?v=0.35.2";
 
     const canvas = document.getElementById("game");
     const fullscreen = document.getElementById("fullscreen");
@@ -72,12 +104,12 @@
     const retry = document.getElementById("retry");
     const loading = document.getElementById("loading");
     const config = {
-      dataUrl: "Build/Web-0.35.1.data.unityweb",
-      frameworkUrl: "Build/Web-0.35.1.framework.js.unityweb",
-      codeUrl: "Build/Web-0.35.1.wasm.unityweb",
+      dataUrl: "Build/Web-0.35.2.data.unityweb",
+      frameworkUrl: "Build/Web-0.35.2.framework.js.unityweb",
+      codeUrl: "Build/Web-0.35.2.wasm.unityweb",
       companyName: "Woodland Defense",
       productName: "Card Defense",
-      productVersion: "0.35.1",
+      productVersion: "0.35.2",
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
       autoSyncPersistentDataPath: true
     };
@@ -108,7 +140,7 @@
     function startGame() {
       loading.hidden = false;
       const loader = document.createElement("script");
-      loader.src = "Build/Web-0.35.1.loader.js";
+      loader.src = "Build/Web-0.35.2.loader.js";
       loader.onerror = showError;
       loader.onload = () => {
         createUnityInstance(canvas, config, (value) => {

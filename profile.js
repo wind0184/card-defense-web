@@ -1,3 +1,5 @@
+import { setupDailyRanks } from "./daily-ranks.js?v=0.35.2";
+
 const firebaseCdn = "https://www.gstatic.com/firebasejs/13.4.0/";
 const google = document.getElementById("google-profile");
 const guest = document.getElementById("guest-profile");
@@ -5,6 +7,8 @@ const panel = document.getElementById("profiles");
 const message = document.getElementById("profile-status");
 const profileName = document.getElementById("profile-name");
 const changeProfile = document.getElementById("change-profile");
+const dailyRanks = setupDailyRanks();
+window.cardDefenseDailyRanks = dailyRanks;
 
 function enterGame(name, start, signOut) {
   panel.hidden = true;
@@ -59,7 +63,7 @@ function accountProfile(firestore, db, ref, initial, key, legacy) {
         await firestore.runTransaction(db, async (transaction) => {
           const current = (await transaction.get(ref)).data();
           if ((current?.revision ?? 0) !== revision) throw new Error("save-conflict");
-          transaction.set(ref, { ...save, revision: revision + 1 });
+          transaction.set(ref, { ...save, revision: revision + 1 }, { merge: true });
         });
         revision++;
         if (pending === save) pending = undefined;
@@ -87,7 +91,7 @@ function accountProfile(firestore, db, ref, initial, key, legacy) {
     if (cached?.revision === revision && typeof cached.workshop === "string" &&
         typeof cached.endless === "string") {
       pending = { workshop: cached.workshop, endless: cached.endless };
-      result.save = cached;
+      result.save = { ...pending, revision, bonusResearch: initial?.bonusResearch };
       void sync();
     }
   } catch {
@@ -118,6 +122,7 @@ async function prepareGoogle(start) {
   const auth = authentication.getAuth(firebase);
   const db = firestore.getFirestore(firebase);
   await auth.authStateReady();
+  dailyRanks.connect(firestore, db);
   google.disabled = false;
   if (auth.currentUser) google.textContent = "继续 Google 存档";
   google.addEventListener("click", async () => {
@@ -134,6 +139,7 @@ async function prepareGoogle(start) {
       const oldRef = firestore.doc(db, "players", user.uid);
       const legacy = initial ? undefined : legacyResearchSeed((await firestore.getDocFromServer(oldRef)).data(), key);
       window.cardDefenseCloudProfile = accountProfile(firestore, db, ref, initial, key + ":research", legacy);
+      dailyRanks.signIn(user.uid);
       enterGame("Google · 云存档", start, () => authentication.signOut(auth));
     } catch (error) {
       const cancelled = error.code === "auth/popup-closed-by-user" || error.code === "auth/cancelled-popup-request";
