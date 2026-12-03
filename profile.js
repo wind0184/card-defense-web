@@ -19,36 +19,22 @@ function enterGame(name, start, signOut) {
   start();
 }
 
-function accountProfile(firestore, db, ref, initial, key) {
-  const extraEndlessKey = key + ":extra-endless";
-  const legacyEndlessCount = 3;
-  let extraEndless = [];
+function legacyResearchSeed(save, key) {
   try {
-    const saved = localStorage.getItem(extraEndlessKey);
-    if (/^\d{1,10},\d{1,10}$/.test(saved || "")) extraEndless = saved.split(",");
+    const cached = JSON.parse(localStorage.getItem(key));
+    if (cached?.revision === (save?.revision ?? 0) &&
+        typeof cached.workshop === "string" && typeof cached.endless === "string") save = cached;
+
+    const extra = localStorage.getItem(key + ":extra-endless");
+    if (save && /^\d{1,10}(,\d{1,10}){2}$/.test(save.endless) && /^\d{1,10},\d{1,10}$/.test(extra || ""))
+      return { ...save, endless: save.endless + "," + extra };
   } catch {
-    // Continue with the three records available in the shared cloud save.
+    // The cloud snapshot remains available when browser storage is restricted.
   }
+  return save;
+}
 
-  function restoreEndless(save) {
-    if (!save || typeof save.endless !== "string" || !extraEndless.length) return save;
-    const waves = save.endless.split(",");
-    return waves.length === legacyEndlessCount ? { ...save, endless: waves.concat(extraEndless).join(",") } : save;
-  }
-
-  function cloudEndless(endless, rememberExtra) {
-    const waves = endless.split(",");
-    if (rememberExtra && waves.length === legacyEndlessCount + 2) {
-      extraEndless = waves.slice(legacyEndlessCount);
-      try {
-        localStorage.setItem(extraEndlessKey, extraEndless.join(","));
-      } catch {
-        // The shared three-map record can still be sent to the cloud.
-      }
-    }
-    return waves.slice(0, legacyEndlessCount).join(",");
-  }
-
+function accountProfile(firestore, db, ref, initial, key, legacy) {
   let revision = initial?.revision ?? 0;
   let pending;
   let syncing = false;
@@ -89,9 +75,9 @@ function accountProfile(firestore, db, ref, initial, key) {
   }
 
   const result = {
-    save: restoreEndless(initial),
+    save: initial ?? legacy,
     write(workshop, endless) {
-      pending = { workshop, endless: cloudEndless(endless, true) };
+      pending = { workshop, endless };
       cache(pending);
       void sync();
     }
@@ -100,8 +86,8 @@ function accountProfile(firestore, db, ref, initial, key) {
     const cached = JSON.parse(localStorage.getItem(key));
     if (cached?.revision === revision && typeof cached.workshop === "string" &&
         typeof cached.endless === "string") {
-      pending = { workshop: cached.workshop, endless: cloudEndless(cached.endless, true) };
-      result.save = restoreEndless({ ...pending, revision });
+      pending = { workshop: cached.workshop, endless: cached.endless };
+      result.save = cached;
       void sync();
     }
   } catch {
@@ -142,10 +128,12 @@ async function prepareGoogle(start) {
       const provider = new authentication.GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
       const user = auth.currentUser || (await authentication.signInWithPopup(auth, provider)).user;
-      const ref = firestore.doc(db, "players", user.uid);
+      const ref = firestore.doc(db, "researchPlayers", user.uid);
       const initial = (await firestore.getDocFromServer(ref)).data();
       const key = "card-defense-cloud:" + config.projectId + ":" + user.uid;
-      window.cardDefenseCloudProfile = accountProfile(firestore, db, ref, initial, key);
+      const oldRef = firestore.doc(db, "players", user.uid);
+      const legacy = initial ? undefined : legacyResearchSeed((await firestore.getDocFromServer(oldRef)).data(), key);
+      window.cardDefenseCloudProfile = accountProfile(firestore, db, ref, initial, key + ":research", legacy);
       enterGame("Google · 云存档", start, () => authentication.signOut(auth));
     } catch (error) {
       const cancelled = error.code === "auth/popup-closed-by-user" || error.code === "auth/cancelled-popup-request";
