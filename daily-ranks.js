@@ -1,38 +1,21 @@
-const maxTime = 3600000;
-const pointsPerDurability = maxTime + 1;
 const pageSize = 20;
-
-function alias(id) {
-  let hash = 2166136261;
-  for (const character of id) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
-  return "玩家 " + (hash >>> 0).toString(16).slice(-6).toUpperCase().padStart(6, "0");
-}
-
-function formatTime(ms) {
-  const deciseconds = Math.floor(ms / 100);
-  const seconds = Math.floor(deciseconds / 10);
-  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0") + "." + deciseconds % 10;
-}
-
-function formatHealth(remaining) {
-  return (remaining / 10).toFixed(1) + "%";
-}
 
 export function setupDailyRanks() {
   const dialog = document.getElementById("daily-ranks");
+  if (!dialog) return { connect() {}, signIn() {}, open() {}, finish() {} };
   const date = document.getElementById("daily-rank-date");
   const table = document.getElementById("daily-rank-entries");
   const status = document.getElementById("daily-rank-status");
   const personal = document.getElementById("daily-rank-personal");
   const refresh = document.getElementById("daily-rank-refresh");
-  let firestore, db, uid, shownDay;
+  let firestore, db, uid, nickname, shownDay;
   let renderId = 0;
   const pending = new Map();
   const uploads = new Map();
 
-  const entriesFor = day => firestore.collection(db, "dailyRanks", day, "entries");
-  const entryFor = day => firestore.doc(db, "dailyRanks", day, "entries", uid);
-  const pendingKey = day => `card-defense-daily-rank:${uid}:${day}`;
+  const entriesFor = day => firestore.collection(db, "dailyWaveRanks", day, "entries");
+  const entryFor = day => firestore.doc(db, "dailyWaveRanks", day, "entries", uid);
+  const pendingKey = day => `card-defense-daily-wave-rank:${uid}:${day}`;
 
   function savePending(day, score) {
     if (score) pending.set(day, score);
@@ -57,7 +40,7 @@ export function setupDailyRanks() {
   }
 
   function submit(day) {
-    if (!firestore || !uid || !readPending(day)) return Promise.resolve();
+    if (!firestore || !uid || !nickname || !readPending(day)) return Promise.resolve();
     if (uploads.has(day)) return uploads.get(day);
     const ref = entryFor(day);
     const job = (async () => {
@@ -65,8 +48,11 @@ export function setupDailyRanks() {
         const entry = pending.get(day);
         await firestore.runTransaction(db, async transaction => {
           const existing = (await transaction.get(ref)).data();
-          if (!existing || entry.score > existing.score)
-            transaction.set(ref, entry);
+          if (!existing || entry.waves > existing.waves) {
+            transaction.set(ref, { waves: entry.waves, nickname });
+          } else if (existing.nickname !== nickname) {
+            transaction.update(ref, { nickname });
+          }
         });
         if (pending.get(day) === entry) savePending(day, null);
       }
@@ -90,7 +76,7 @@ export function setupDailyRanks() {
     const id = ++renderId;
     table.replaceChildren();
     date.textContent = day;
-    personal.textContent = uid ? "" : "游客可以查看。用 Google 登录后通关即可上榜。";
+    personal.textContent = uid ? "" : "游客可以查看。用 Google 登录后，结算时自动提交已守住的波次。";
     status.textContent = "正在加载排行榜…";
     refresh.disabled = true;
     try {
@@ -98,20 +84,20 @@ export function setupDailyRanks() {
       let uploadFailed = false;
       try { await submit(day); } catch { uploadFailed = true; }
       const result = await firestore.getDocsFromServer(
-        firestore.query(entriesFor(day), firestore.orderBy("score", "desc"), firestore.limit(pageSize)));
+        firestore.query(entriesFor(day), firestore.orderBy("waves", "desc"), firestore.limit(pageSize)));
       const mine = uid ? (await firestore.getDocFromServer(entryFor(day))).data() : undefined;
       if (id !== renderId) return;
       for (let index = 0; index < result.docs.length; index++) {
         const doc = result.docs[index];
         const entry = doc.data();
         const own = uid === doc.id;
-        const rank = index > 0 && result.docs[index - 1].data().score === entry.score ?
+        const rank = index > 0 && result.docs[index - 1].data().waves === entry.waves ?
           table.lastElementChild.firstElementChild.textContent : String(index + 1);
-        addRow([rank, own ? alias(doc.id) + "（你）" : alias(doc.id), formatHealth(entry.remaining), formatTime(entry.milliseconds)], own);
+        addRow([rank, own ? entry.nickname + "（你）" : entry.nickname, entry.waves + " 波"], own);
       }
-      status.textContent = result.empty ? "这一天还没有通关成绩。" : "";
-      if (mine) personal.textContent = "个人最佳 · " + formatHealth(mine.remaining) + " 耐久 · " + formatTime(mine.milliseconds);
-      else if (uid) personal.textContent = "通关后会自动提交成绩。";
+      status.textContent = result.empty ? "这一天还没有成绩。" : "";
+      if (mine) personal.textContent = "个人最佳 · 守住 " + mine.waves + " 波";
+      else if (uid) personal.textContent = "每日关卡结算时会自动提交已守住的波次。";
       if (uploadFailed) status.textContent = "本次成绩待同步，可点刷新重试。";
     } catch {
       if (id === renderId) status.textContent = "暂时加载不了排行榜，可点刷新重试。";
@@ -129,17 +115,15 @@ export function setupDailyRanks() {
 
   return {
     connect(api, database) { firestore = api; db = database; },
-    signIn(id) { uid = id; },
+    signIn(id, name) { uid = id; nickname = name; },
     open(day) {
       shownDay = day;
       if (!dialog.open) dialog.showModal();
       void load(day);
     },
-    finish(day, remaining, milliseconds) {
-      if (!uid || !Number.isInteger(remaining) || remaining < 100 || remaining > 1000 ||
-          !Number.isInteger(milliseconds) || milliseconds < 30000 || milliseconds > maxTime) return;
-      const score = remaining * pointsPerDurability + maxTime - milliseconds;
-      if ((readPending(day)?.score ?? -1) < score) savePending(day, { remaining, milliseconds, score });
+    finish(day, waves) {
+      if (!uid || !nickname || !Number.isInteger(waves) || waves < 1 || waves > 10) return;
+      if ((readPending(day)?.waves ?? 0) < waves) savePending(day, { waves });
       void submit(day).catch(() => {});
     }
   };

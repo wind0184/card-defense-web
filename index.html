@@ -30,8 +30,15 @@
     .loading strong { font-size: clamp(1rem, 2.5vw, 1.6rem); }
     progress { width: min(270px, 62vw); height: 9px; accent-color: #d2a658; }
     .mobile { margin: 8px 0 0; font-size: .8rem; color: #d6c6a7; display: none; }
-    #daily-ranks { width: min(570px, calc(100vw - 26px)); max-height: 88vh; padding: 22px; border: 3px solid #46382a; border-radius: 12px; background: #f7ecd0; color: #46382a; box-shadow: 0 16px 46px #141d16aa; }
-    #daily-ranks::backdrop { background: #241e16a3; }
+    #daily-ranks, #nickname-dialog { width: min(570px, calc(100vw - 26px)); max-height: 88vh; padding: 22px; border: 3px solid #46382a; border-radius: 12px; background: #f7ecd0; color: #46382a; box-shadow: 0 16px 46px #141d16aa; }
+    #daily-ranks::backdrop, #nickname-dialog::backdrop { background: #241e16a3; }
+    #nickname-dialog { max-width: 410px; }
+    #nickname-dialog h2 { margin: 0 0 6px; font-size: 1.65rem; }
+    #nickname-dialog p { margin: 5px 0 10px; }
+    #nickname-dialog label { display: block; font-weight: 650; }
+    #nickname { box-sizing: border-box; width: 100%; margin: 4px 0 8px; padding: 9px 10px; border: 1px solid #ab936a; border-radius: 5px; background: #fff7df; color: #46382a; font: inherit; }
+    #nickname-feedback { min-height: 1.4em; color: #8c4829; }
+    .nickname-actions { display: flex; justify-content: flex-end; gap: 8px; }
     #daily-ranks h2 { margin: 0; font-size: 1.65rem; }
     #daily-ranks header { align-items: flex-start; }
     #daily-ranks p { margin: 4px 0; }
@@ -80,10 +87,10 @@
         </div>
         <button id="daily-rank-close" type="button">关闭</button>
       </header>
-      <p class="daily-rank-help">通关后按剩余耐久百分比排名，耐久相同则用时较短者在前。每日以新加坡时间更新。</p>
+      <p class="daily-rank-help">按守住的波次排名，同波次并列。每日以新加坡时间更新。</p>
       <div class="daily-rank-scroll">
         <table>
-          <thead><tr><th scope="col">名次</th><th scope="col">玩家</th><th scope="col">耐久</th><th scope="col">用时</th></tr></thead>
+          <thead><tr><th scope="col">名次</th><th scope="col">玩家</th><th scope="col">守住波次</th></tr></thead>
           <tbody id="daily-rank-entries"></tbody>
         </table>
       </div>
@@ -91,10 +98,23 @@
       <p id="daily-rank-personal"></p>
       <button id="daily-rank-refresh" type="button">刷新</button>
     </dialog>
+    <dialog id="nickname-dialog" aria-labelledby="nickname-title">
+      <form id="nickname-form">
+        <h2 id="nickname-title">取个游戏昵称</h2>
+        <p>每日排行榜会显示你的昵称。</p>
+        <label for="nickname">昵称</label>
+        <input id="nickname" maxlength="16" autocomplete="off" placeholder="例如 林地守卫" aria-describedby="nickname-feedback">
+        <p id="nickname-feedback" class="daily-rank-help" role="status"></p>
+        <div class="nickname-actions">
+          <button type="button" id="nickname-cancel">返回</button>
+          <button type="submit" id="nickname-save">确认昵称</button>
+        </div>
+      </form>
+    </dialog>
     <p class="mobile">当前版本使用鼠标操作，建议在电脑浏览器游玩。</p>
   </main>
   <script type="module">
-    import { setupProfiles } from "./profile.js?v=0.35.2";
+    import { setupProfiles } from "./profile.js?v=0.35.3";
 
     const canvas = document.getElementById("game");
     const fullscreen = document.getElementById("fullscreen");
@@ -104,12 +124,12 @@
     const retry = document.getElementById("retry");
     const loading = document.getElementById("loading");
     const config = {
-      dataUrl: "Build/Web-0.35.2.data.unityweb",
-      frameworkUrl: "Build/Web-0.35.2.framework.js.unityweb",
-      codeUrl: "Build/Web-0.35.2.wasm.unityweb",
+      dataUrl: "Build/Web-0.35.3.data.unityweb",
+      frameworkUrl: "Build/Web-0.35.3.framework.js.unityweb",
+      codeUrl: "Build/Web-0.35.3.wasm.unityweb",
       companyName: "Woodland Defense",
       productName: "Card Defense",
-      productVersion: "0.35.2",
+      productVersion: "0.35.3",
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
       autoSyncPersistentDataPath: true
     };
@@ -140,7 +160,7 @@
     function startGame() {
       loading.hidden = false;
       const loader = document.createElement("script");
-      loader.src = "Build/Web-0.35.2.loader.js";
+      loader.src = "Build/Web-0.35.3.loader.js";
       loader.onerror = showError;
       loader.onload = () => {
         createUnityInstance(canvas, config, (value) => {
